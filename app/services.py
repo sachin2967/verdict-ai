@@ -11,12 +11,10 @@ from langchain_community.vectorstores import FAISS
 from pypdf import PdfReader
 from langchain.chains.summarize import load_summarize_chain
 
-# --- IMPORTS FOR THE NEW LCEL APPROACH ---
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain.chains import create_history_aware_retriever, create_retrieval_chain
 from langchain.chains.combine_documents import create_stuff_documents_chain
-# --- END NEW IMPORTS ---
 
 
 class RAGService:
@@ -200,16 +198,11 @@ class RAGService:
                         metadata={"source": os.path.basename(
                             file_path), "page": i + 1}
                     ))
-        except Exception as e:
-            return f"Error loading or reading the PDF file: {e}"
+        except Exception:
+            return "Could not read this PDF file."
 
         if not docs_to_summarize:
             return "Could not extract any text from the document."
-
-        # # Get the LLM from your existing chain
-        # # This is a way to access the LLM without re-initializing it.
-        # # The 'question_answer_chain' is the last part of your rag_chain.
-        # llm = self.qa_chain.steps[-1].llm
 
         # Use the 'map_reduce' chain type for long documents
         summary_chain = load_summarize_chain(llm=self.llm, chain_type="map_reduce")
