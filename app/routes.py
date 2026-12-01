@@ -1,10 +1,17 @@
 # app/routes.py
 import os
-from flask import Blueprint, request, jsonify, render_template, session, current_app
-from langchain_core.messages import HumanMessage, AIMessage
+import uuid
+
+from flask import Blueprint, current_app, jsonify, render_template, request, session
 from werkzeug.utils import secure_filename
 
 main_bp = Blueprint('main', __name__)
+
+# Flask stores the session in a signed cookie (about 4 KB). Long answers would
+# silently overflow it and drop the chat history, so keep a short, truncated
+# history that is still enough to resolve follow-up questions.
+HISTORY_TURNS = 3
+HISTORY_CHARS = 600
 
 
 def allowed_file(filename):
@@ -39,7 +46,7 @@ def ask():
     if not question:
         return jsonify({"error": "Question cannot be empty."}), 400
 
-    rag_service = current_app.rag_service
+    rag_service = getattr(current_app, "rag_service", None)
     if not rag_service:
         return jsonify({"error": "The RAG service is not available. Please check server logs."}), 503
 
@@ -58,25 +65,18 @@ def ask():
             for source, page in sorted(list(unique_sources)):
                 sources.append({"source": source, "page": page})
 
-        # Update session chat history
-        chat_history.append((question, answer))
-        session["chat_history"] = chat_history[-5:]  # Keep last 5 interactions
+        chat_history.append((question[:HISTORY_CHARS], answer[:HISTORY_CHARS]))
+        session["chat_history"] = chat_history[-HISTORY_TURNS:]
 
         return jsonify({"answer": answer, "sources": sources})
 
-    except Exception as e:
-        print(f"Error during question asking: {e}")
-        return jsonify({"error": f"An internal error occurred: {e}"}), 500
+    except Exception:
+        # Log details server-side; never return exception text to the client.
+        current_app.logger.exception("Question answering failed")
+        return jsonify({"error": "An internal error occurred. Please try again."}), 500
 
-# This API endpoint remains the same
-
-
-# In app/routes.py
-
-# 1. Allow both GET and POST
 @main_bp.route('/summarize', methods=['GET', 'POST'])
 def summarize_endpoint():
-    # 2. Check if the request is a POST request (form submission)
     if request.method == 'POST':
         if 'file' not in request.files:
             return jsonify({"error": "No file part in the request"}), 400
@@ -86,20 +86,25 @@ def summarize_endpoint():
         if file.filename == '':
             return jsonify({"error": "No file selected"}), 400
 
+        rag_service = getattr(current_app, "rag_service", None)
+        if not rag_service:
+            return jsonify({"error": "The RAG service is not available. Please check server logs."}), 503
+
         if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
+            # A unique prefix stops concurrent uploads with the same name from
+            # overwriting (and then deleting) each other's files.
+            filename = f"{uuid.uuid4().hex}_{secure_filename(file.filename)}"
             filepath = os.path.join(
                 current_app.config['UPLOAD_FOLDER'], filename)
 
             try:
                 file.save(filepath)
-                summary = current_app.rag_service.summarize_document(filepath)
+                summary = rag_service.summarize_document(filepath)
                 return jsonify({"summary": summary})
 
-            except Exception as e:
-                # Add this print statement for better debugging!
-                print(f"Error during summarization: {e}")
-                return jsonify({"error": f"An error occurred: {str(e)}"}), 500
+            except Exception:
+                current_app.logger.exception("Summarization failed")
+                return jsonify({"error": "Could not summarize this document."}), 500
 
             finally:
                 if os.path.exists(filepath):
@@ -107,6 +112,4 @@ def summarize_endpoint():
         else:
             return jsonify({"error": "Invalid file type. Please upload a PDF."}), 400
 
-    # 3. If it's a GET request, just show the page
-    # Or whatever your HTML file is called
     return render_template("summarize.html")

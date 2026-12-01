@@ -34,7 +34,7 @@ git clone https://github.com/sachin2967/verdict-ai.git
 cd verdict-ai
 python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env        # then set GOOGLE_API_KEY
+cp .env.example .env        # then set GOOGLE_API_KEY (and FLASK_SECRET_KEY for Docker)
 python run.py               # http://127.0.0.1:5000
 ```
 
@@ -68,7 +68,10 @@ from untrusted sources.
 ## Limitations
 
 - No evaluation set: retrieval quality and answer accuracy have not been measured.
-- No citation display, authentication or rate limiting; run locally only.
+- Answers cite `[Source: file, Page N]` inline and the API returns the retrieved pages, but
+  there is no authentication or rate limiting; run locally only.
+- Chat memory keeps only the last 3 turns, truncated, because Flask stores it in a cookie.
+- Uploads are limited to PDFs of up to 20 MB.
 - Depends on the Google Gemini API; usage may incur cost and is subject to Google's terms.
 - Statute texts may be outdated relative to current law.
 
