@@ -51,11 +51,11 @@ class RAGService:
         """Reads all PDFs from the data directory."""
         docs = []
         data_path = Path(self.data_dir)
-        pdf_files = list(data_path.glob("*.pdf"))
+        pdf_files = [path for path in data_path.glob("*.pdf") if path.stat().st_size > 0]
 
         if not pdf_files:
             raise FileNotFoundError(
-                f"No PDF files found in the directory: {self.data_dir}")
+                f"No non-empty PDF files found in the directory: {self.data_dir}")
 
         for pdf_path in pdf_files:
             reader = PdfReader(pdf_path)

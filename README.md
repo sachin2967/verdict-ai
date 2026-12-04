@@ -46,9 +46,17 @@ docker build -t verdict-ai . && docker run --env-file .env -p 5000:5000 verdict-
 
 ## Data and index
 
-`data/` holds the source PDFs (Constitution of India, IPC, CrPC and related statute texts).
-On first run the app builds the FAISS index into `nyaysaathi_faiss_index/`; later runs load
-it from disk. To rebuild after changing the PDFs, delete that folder and restart.
+`data/` contains historical legal texts, including the IPC and CrPC. For the newer
+criminal codes and commencement notifications, use the [Ministry of Home Affairs
+references](https://www.mha.gov.in/judicial-wing-division).
+
+The repository's full Constitution PDF is an empty placeholder. For local indexing,
+download the [Legislative Department edition](https://www.legislative.gov.in/static/uploads/2025/08/cb1b190ea633a1746368ed1fac35fb30.pdf)
+to `data/Constitution_of_India.pdf`. Ingestion skips empty PDFs.
+
+To build a fresh FAISS index after changing the PDFs, set `FAISS_INDEX_PATH` to a
+new directory before starting the app. The default path already contains a saved
+index, so updating the PDFs alone does not change retrieval results.
 
 The index is loaded with `allow_dangerous_deserialization=True` because LangChain stores
 metadata with pickle. **Only load indexes you built yourself**; never accept index files
